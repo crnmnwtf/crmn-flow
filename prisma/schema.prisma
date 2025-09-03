@@ -1,0 +1,343 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(STAFF)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  posts           Post[]
+  mobileUnits     MobileUnit[]
+  franchises      Franchise[]
+  partnerships    Partnership[]
+  programParticipants ProgramParticipant[]
+  communityEvents CommunityEvent[]
+  financialRecords FinancialRecord[]
+  
+  @@map("users")
+  @@index([email])
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  published Boolean  @default(false)
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@map("posts")
+  @@index([authorId])
+  @@index([published])
+  @@index([createdAt])
+}
+
+// Marketing Dashboard Models
+model Campaign {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  startDate   DateTime
+  endDate     DateTime
+  budget      Float
+  status      CampaignStatus @default(PLANNING)
+  targetAudience String?
+  channels    String?    // JSON array of marketing channels
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  metrics     CampaignMetric[]
+  
+  @@map("campaigns")
+  @@index([status])
+  @@index([startDate, endDate])
+  @@index([createdAt])
+}
+
+model CampaignMetric {
+  id          String   @id @default(cuid())
+  campaignId  String
+  metricType  String   // e.g., "impressions", "clicks", "conversions"
+  value       Float
+  date        DateTime
+  createdAt   DateTime @default(now())
+
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  
+  @@map("campaign_metrics")
+  @@index([campaignId])
+  @@index([metricType])
+  @@index([date])
+}
+
+// Social Enterprise Management Models
+model ProgramParticipant {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  address     String?
+  programType String   // e.g., "Empowerment Program", "Skills Training"
+  status      ParticipantStatus @default(APPLIED)
+  startDate   DateTime?
+  endDate     DateTime?
+  notes       String?
+  userId      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User?    @relation(fields: [userId], references: [id])
+  
+  @@map("program_participants")
+  @@index([email])
+  @@index([status])
+  @@index([programType])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Mobile Distribution Tracking Models
+model MobileUnit {
+  id          String        @id @default(cuid())
+  name        String
+  location    String        // JSON string with lat, lng
+  status      UnitStatus    @default(ACTIVE)
+  capacity    Int
+  currentLoad Int           @default(0)
+  operatorId  String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  operator    User?         @relation(fields: [operatorId], references: [id])
+  routes      MobileRoute[]
+  inventory   Inventory[]
+  
+  @@map("mobile_units")
+  @@index([status])
+  @@index([operatorId])
+  @@index([createdAt])
+}
+
+model MobileRoute {
+  id          String   @id @default(cuid())
+  unitId      String
+  name        String
+  waypoints   String   // JSON array of route waypoints
+  schedule    String   // JSON schedule data
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  unit        MobileUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  
+  @@map("mobile_routes")
+  @@index([unitId])
+  @@index([isActive])
+  @@index([createdAt])
+}
+
+// Franchise Management Models
+model Franchise {
+  id          String         @id @default(cuid())
+  name        String
+  ownerName   String
+  email       String
+  phone       String
+  address     String
+  location    String         // JSON with lat, lng
+  status      FranchiseStatus @default(APPLIED)
+  startDate   DateTime?
+  investment  Float?
+  userId      String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user        User?          @relation(fields: [userId], references: [id])
+  inventory   Inventory[]
+  
+  @@map("franchises")
+  @@index([status])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Partnership Management Models
+model Partnership {
+  id          String           @id @default(cuid())
+  name        String
+  type        PartnershipType
+  description String?
+  contactName String
+  contactEmail String
+  contactPhone String?
+  status      PartnershipStatus @default(PROSPECT)
+  startDate   DateTime?
+  endDate     DateTime?
+  terms       String?          // JSON terms data
+  userId      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user        User?            @relation(fields: [userId], references: [id])
+  
+  @@map("partnerships")
+  @@index([type])
+  @@index([status])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Community Building Models
+model CommunityEvent {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  location    String
+  eventDate   DateTime
+  attendees   Int           @default(0)
+  status      EventStatus   @default(PLANNING)
+  userId      String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user        User?         @relation(fields: [userId], references: [id])
+  
+  @@map("community_events")
+  @@index([eventDate])
+  @@index([status])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Inventory Management
+model Inventory {
+  id          String   @id @default(cuid())
+  productName String
+  quantity    Int
+  unitPrice   Float
+  location    String   // "mobile_unit" or "franchise"
+  locationId  String   // ID of mobile unit or franchise
+  lastUpdated DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  mobileUnit  MobileUnit? @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  franchise   Franchise?  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  
+  @@map("inventory")
+  @@index([productName])
+  @@index([location, locationId])
+  @@index([lastUpdated])
+  @@index([createdAt])
+}
+
+// Financial Management
+model FinancialRecord {
+  id          String           @id @default(cuid())
+  type        FinancialType
+  amount      Float
+  description String?
+  category    String
+  date        DateTime
+  userId      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user        User?            @relation(fields: [userId], references: [id])
+  
+  @@map("financial_records")
+  @@index([type])
+  @@index([category])
+  @@index([date])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Enums
+enum UserRole {
+  ADMIN
+  MANAGER
+  STAFF
+  FRANCHISEE
+  PARTICIPANT
+}
+
+enum CampaignStatus {
+  PLANNING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ParticipantStatus {
+  APPLIED
+  APPROVED
+  ACTIVE
+  GRADUATED
+  INACTIVE
+}
+
+enum UnitStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+}
+
+enum FranchiseStatus {
+  APPLIED
+  APPROVED
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum PartnershipType {
+  NGO
+  GOVERNMENT
+  CORPORATE
+  SUPPLIER
+  DISTRIBUTOR
+}
+
+enum PartnershipStatus {
+  PROSPECT
+  CONTACTED
+  NEGOTIATING
+  ACTIVE
+  INACTIVE
+}
+
+enum EventStatus {
+  PLANNING
+  SCHEDULED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum FinancialType {
+  INCOME
+  EXPENSE
+  INVESTMENT
+  LOAN
+}
